@@ -7,6 +7,14 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 
+class SafeRotatingFileHandler(RotatingFileHandler):
+    def doRollover(self):
+        try:
+            super().doRollover()
+        except PermissionError:
+            pass # Ignore Windows file lock if another process is holding it
+
+
 def configure_logging(log_dir: Path, level: str = "INFO") -> logging.Logger:
     log_dir.mkdir(parents=True, exist_ok=True)
     logger = logging.getLogger("godswill")
@@ -19,8 +27,8 @@ def configure_logging(log_dir: Path, level: str = "INFO") -> logging.Logger:
         datefmt="%Y-%m-%d %H:%M:%S",
     )
 
-    # File handler — UTF-8
-    fh = RotatingFileHandler(
+    # File handler — UTF-8 (Safe for Windows file locks)
+    fh = SafeRotatingFileHandler(
         log_dir / "godswill.log",
         maxBytes=5_000_000,
         backupCount=5,

@@ -31,6 +31,7 @@ class Signal:
     score: float = 0.0
     reasons: tuple[str, ...] = ()
     metadata: dict[str, Any] = field(default_factory=dict)
+    order_type: str = "AUTO"  # AUTO | MARKET | LIMIT | STOP | STOPLIMIT
 
     @property
     def reward_risk(self) -> float:

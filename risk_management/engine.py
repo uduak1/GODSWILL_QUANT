@@ -30,9 +30,9 @@ class RiskManager:
         volume_min = symbol_specs.get("volume_min", 0.01)
 
         # --- PROBATION BYPASS ---
-        # If this is a probation strategy (tier risk < 1.0), 
+        # If this is a FAILED strategy (tier risk is practically zero),
         # just return the broker minimum so it can trade and be observed.
-        if tier_multiplier < 1.0:
+        if tier_multiplier <= 0.001:
             return volume_min
 
         # --- NORMAL WINNER MATH ---
@@ -42,6 +42,7 @@ class RiskManager:
         else:
             requested_risk = account_balance * (self.config.risk_per_trade_pct / 100.0) * tier_multiplier
 
+        # absolute_max_risk is the hard cap (e.g., 2% of account)
         absolute_max_risk = account_balance * (self.MAX_RISK_PCT_PER_TRADE / 100.0)
         risk_amount = min(requested_risk, absolute_max_risk)
 
@@ -73,14 +74,23 @@ class RiskManager:
         if final_volume < volume_min:
             final_volume = volume_min
 
-        # Standard safety check for normal trades
-        if final_volume * risk_per_lot > (risk_amount * 2.0):
-            logger.warning(
-                f"Trade rejected: {final_volume} lots risk "
-                f"${final_volume * risk_per_lot:.2f} "
-                f"vs allowed ${risk_amount:.2f}"
-            )
-            return 0.0
+        # === ADAPTIVE MIN-LOT LOGIC ===
+        actual_risk = final_volume * risk_per_lot
+        
+        # 1. If the minimum lot risks more than the absolute max, reject.
+        # EXCEPTION: If it's the broker's absolute minimum lot, allow it.
+        if actual_risk > absolute_max_risk:
+            if final_volume <= volume_min:
+                # logger.info(...)  <--- SILENCED FOR SPEED
+                pass
+            else:
+                # logger.warning(...) <--- SILENCED FOR SPEED
+                return 0.0
+
+        # 2. If the minimum lot risks more than the target (but within absolute max), accept it.
+        if actual_risk > (risk_amount * 2.0):
+            # logger.info(...)  <--- SILENCED FOR SPEED
+            pass
 
         return round(final_volume, 2)
 

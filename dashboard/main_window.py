@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from configuration.settings import Settings, MT5Settings, resolve_config_path
 from market_data.mt5_gateway import MT5Gateway
 from database.connection import Database
-from research.validation import FROZEN_PORTFOLIO # <-- Imported globally for safety
+from research.validation import FROZEN_PORTFOLIO
 
 logger = logging.getLogger("godswill.dashboard.main_window")
 
@@ -107,8 +107,6 @@ class MainWindow(QMainWindow):
 
         self.tabs.addTab(self._build_signals_tab(), "Signals")
         self.tabs.addTab(self._build_settings_tab(), "Settings")
-        
-        # NEW: Analytics tab
         self.tabs.addTab(self._build_analytics_tab(), "Analytics")
 
         self.tabs.currentChanged.connect(self._on_tab_change)
@@ -125,7 +123,6 @@ class MainWindow(QMainWindow):
         )
         v.addWidget(self.lbl_account)
 
-        # FIX: Dynamically size the table based on the portfolio list
         self.table = QTableWidget(len(FROZEN_PORTFOLIO), 4)
         self.table.setHorizontalHeaderLabels(["Symbol", "TF", "Strategy", "Status"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
@@ -180,10 +177,6 @@ class MainWindow(QMainWindow):
         self.cb_environment = QComboBox()
         self.cb_environment.addItems(["demo", "backtest", "live"])
         self.cb_environment.setCurrentText(self.settings.app.environment)
-        self.cb_environment.setToolTip(
-            "demo = paper trade, live = real money. "
-            "Live requires explicit confirmation in Phase 10."
-        )
         form_app.addRow("Environment:", self.cb_environment)
 
         self.cb_log_level = QComboBox()
@@ -204,7 +197,8 @@ class MainWindow(QMainWindow):
         self.sp_risk_pct.setSingleStep(0.05)
         self.sp_risk_pct.setDecimals(2)
         self.sp_risk_pct.setSuffix(" %")
-        self.sp_risk_pct.setValue(self.settings.risk.risk_per_trade_pct)
+        # Guard against None from config
+        self.sp_risk_pct.setValue(self.settings.risk.risk_per_trade_pct or 0.5)
         form_risk.addRow("Risk per trade (% of balance):", self.sp_risk_pct)
 
         self.sp_fixed_risk = QDoubleSpinBox()
@@ -254,6 +248,69 @@ class MainWindow(QMainWindow):
 
         grp_risk.setLayout(form_risk)
         v.addWidget(grp_risk)
+
+        # ---------- Market Regime Filter ----------
+        grp_regime = QGroupBox("Market Regime Filter")
+        grp_regime.setStyleSheet(grp_app.styleSheet())
+        form_regime = QFormLayout()
+
+        self.sp_atr = QDoubleSpinBox()
+        self.sp_atr.setRange(0.10, 5.00)
+        self.sp_atr.setSingleStep(0.05)
+        self.sp_atr.setDecimals(2)
+        self.sp_atr.setValue(self.settings.regime.min_atr_ratio)
+        form_regime.addRow("Min ATR ratio:", self.sp_atr)
+
+        self.sp_mom = QDoubleSpinBox()
+        self.sp_mom.setRange(0.00, 1.00)
+        self.sp_mom.setSingleStep(0.05)
+        self.sp_mom.setDecimals(2)
+        self.sp_mom.setValue(self.settings.regime.min_momentum_ker)
+        form_regime.addRow("Min Momentum (KER):", self.sp_mom)
+
+        self.sp_mom_long = QDoubleSpinBox()
+        self.sp_mom_long.setRange(0.00, 1.00)
+        self.sp_mom_long.setSingleStep(0.05)
+        self.sp_mom_long.setDecimals(2)
+        self.sp_mom_long.setValue(getattr(self.settings.regime, "min_momentum_long", self.settings.regime.min_momentum_ker))
+        form_regime.addRow("Min Momentum Long:", self.sp_mom_long)
+
+        self.sp_mom_short = QDoubleSpinBox()
+        self.sp_mom_short.setRange(0.00, 1.00)
+        self.sp_mom_short.setSingleStep(0.05)
+        self.sp_mom_short.setDecimals(2)
+        self.sp_mom_short.setValue(getattr(self.settings.regime, "min_momentum_short", self.settings.regime.min_momentum_ker))
+        form_regime.addRow("Min Momentum Short:", self.sp_mom_short)
+
+        self.sp_rsi_long = QDoubleSpinBox()
+        self.sp_rsi_long.setRange(0.0, 100.0)
+        self.sp_rsi_long.setSingleStep(1.0)
+        self.sp_rsi_long.setDecimals(1)
+        self.sp_rsi_long.setValue(getattr(self.settings.regime, "max_rsi_long", 70.0))
+        form_regime.addRow("Max RSI Long:", self.sp_rsi_long)
+
+        self.sp_rsi_short = QDoubleSpinBox()
+        self.sp_rsi_short.setRange(0.0, 100.0)
+        self.sp_rsi_short.setSingleStep(1.0)
+        self.sp_rsi_short.setDecimals(1)
+        self.sp_rsi_short.setValue(getattr(self.settings.regime, "min_rsi_short", 30.0))
+        form_regime.addRow("Min RSI Short:", self.sp_rsi_short)
+
+        grp_regime.setLayout(form_regime)
+        v.addWidget(grp_regime)
+
+        # ---------- Signal Score ----------
+        grp_score = QGroupBox("Signal Score")
+        grp_score.setStyleSheet(grp_app.styleSheet())
+        form_score = QFormLayout()
+        self.sp_min_score = QDoubleSpinBox()
+        self.sp_min_score.setRange(0.0, 100.0)
+        self.sp_min_score.setSingleStep(1.0)
+        self.sp_min_score.setDecimals(1)
+        self.sp_min_score.setValue(getattr(self.settings.regime, "min_score", 60.0))
+        form_score.addRow("Min Score to trade (0-100):", self.sp_min_score)
+        grp_score.setLayout(form_score)
+        v.addWidget(grp_score)
 
         # ---------- MT5 Connection ----------
         grp_mt5 = QGroupBox("MT5 Connection")
@@ -311,7 +368,7 @@ class MainWindow(QMainWindow):
         self.lbl_settings_status.setWordWrap(True)
         v.addWidget(self.lbl_settings_status)
 
-        # ---------- System info (read-only) ----------
+        # ---------- System info ----------
         grp_info = QGroupBox("System Info (read-only)")
         grp_info.setStyleSheet(grp_app.styleSheet())
         form_info = QFormLayout()
@@ -367,18 +424,37 @@ class MainWindow(QMainWindow):
 
             # Database
             data.setdefault("database", {})
-            data["database"]["path"] = str(self.settings.database.path)
+            data["database"]["path"] = str(self.settings.database.path).replace("\\", "/")
 
-            # Risk
+            # Risk - Smart mode: only ONE of % or fixed should be non-null
             data.setdefault("risk", {})
-            data["risk"]["risk_per_trade_pct"] = float(self.sp_risk_pct.value())
+            risk_pct = float(self.sp_risk_pct.value())
             fixed = float(self.sp_fixed_risk.value())
-            data["risk"]["fixed_risk_amount"] = fixed if fixed > 0 else None
+
+            if fixed > 0:
+                # Fixed risk mode takes precedence
+                data["risk"]["risk_per_trade_pct"] = None
+                data["risk"]["fixed_risk_amount"] = fixed
+            else:
+                # Percentage mode
+                data["risk"]["risk_per_trade_pct"] = risk_pct
+                data["risk"]["fixed_risk_amount"] = None
+
             data["risk"]["max_open_positions"] = int(self.sp_max_positions.value())
             data["risk"]["max_daily_loss_pct"] = float(self.sp_max_daily.value())
             data["risk"]["max_weekly_loss_pct"] = float(self.sp_max_weekly.value())
             data["risk"]["max_drawdown_pct"] = float(self.sp_max_dd.value())
             data["risk"]["min_reward_risk"] = float(self.sp_min_rr.value())
+
+            # Regime
+            data.setdefault("regime", {})
+            data["regime"]["min_atr_ratio"] = float(self.sp_atr.value())
+            data["regime"]["min_momentum_ker"] = float(self.sp_mom.value())
+            data["regime"]["min_momentum_long"] = float(self.sp_mom_long.value())
+            data["regime"]["min_momentum_short"] = float(self.sp_mom_short.value())
+            data["regime"]["max_rsi_long"] = float(self.sp_rsi_long.value())
+            data["regime"]["min_rsi_short"] = float(self.sp_rsi_short.value())
+            data["regime"]["min_score"] = float(self.sp_min_score.value())
 
             # MT5
             data.setdefault("mt5", {})
@@ -398,8 +474,9 @@ class MainWindow(QMainWindow):
             self.settings = Settings.load(cfg_path)
 
             ts = datetime.now().strftime("%H:%M:%S")
+            mode = "FIXED" if fixed > 0 else "PERCENTAGE"
             self.lbl_settings_status.setText(
-                f"[OK] Saved at {ts} to {cfg_path}. "
+                f"[OK] Saved at {ts} to {cfg_path} (Mode: {mode}). "
                 f"Restart any running 'live' engine to pick up new risk settings."
             )
             self.lbl_settings_status.setStyleSheet("color: #00FF00; font-size: 12px; padding: 10px;")
@@ -418,13 +495,22 @@ class MainWindow(QMainWindow):
             self.cb_environment.setCurrentText(new_settings.app.environment)
             self.cb_log_level.setCurrentText(new_settings.app.log_level)
 
-            self.sp_risk_pct.setValue(new_settings.risk.risk_per_trade_pct)
+            # Guard against None
+            self.sp_risk_pct.setValue(new_settings.risk.risk_per_trade_pct or 0.5)
             self.sp_fixed_risk.setValue(new_settings.risk.fixed_risk_amount or 0)
             self.sp_max_positions.setValue(new_settings.risk.max_open_positions)
             self.sp_max_daily.setValue(new_settings.risk.max_daily_loss_pct)
             self.sp_max_weekly.setValue(new_settings.risk.max_weekly_loss_pct)
             self.sp_max_dd.setValue(new_settings.risk.max_drawdown_pct)
             self.sp_min_rr.setValue(new_settings.risk.min_reward_risk)
+
+            self.sp_atr.setValue(new_settings.regime.min_atr_ratio)
+            self.sp_mom.setValue(new_settings.regime.min_momentum_ker)
+            self.sp_mom_long.setValue(getattr(new_settings.regime, "min_momentum_long", new_settings.regime.min_momentum_ker))
+            self.sp_mom_short.setValue(getattr(new_settings.regime, "min_momentum_short", new_settings.regime.min_momentum_ker))
+            self.sp_rsi_long.setValue(getattr(new_settings.regime, "max_rsi_long", 70.0))
+            self.sp_rsi_short.setValue(getattr(new_settings.regime, "min_rsi_short", 30.0))
+            self.sp_min_score.setValue(getattr(new_settings.regime, "min_score", 60.0))
 
             self.txt_terminal_path.setText(str(new_settings.mt5.terminal_path or ""))
             self.txt_login.setText(str(new_settings.mt5.login or ""))
@@ -443,13 +529,21 @@ class MainWindow(QMainWindow):
             defaults = Settings()
             self.cb_environment.setCurrentText(defaults.app.environment)
             self.cb_log_level.setCurrentText(defaults.app.log_level)
-            self.sp_risk_pct.setValue(defaults.risk.risk_per_trade_pct)
+            self.sp_risk_pct.setValue(defaults.risk.risk_per_trade_pct or 0.5)
             self.sp_fixed_risk.setValue(defaults.risk.fixed_risk_amount or 0)
             self.sp_max_positions.setValue(defaults.risk.max_open_positions)
             self.sp_max_daily.setValue(defaults.risk.max_daily_loss_pct)
             self.sp_max_weekly.setValue(defaults.risk.max_weekly_loss_pct)
             self.sp_max_dd.setValue(defaults.risk.max_drawdown_pct)
             self.sp_min_rr.setValue(defaults.risk.min_reward_risk)
+
+            self.sp_atr.setValue(defaults.regime.min_atr_ratio)
+            self.sp_mom.setValue(defaults.regime.min_momentum_ker)
+            self.sp_mom_long.setValue(getattr(defaults.regime, "min_momentum_long", defaults.regime.min_momentum_ker))
+            self.sp_mom_short.setValue(getattr(defaults.regime, "min_momentum_short", defaults.regime.min_momentum_ker))
+            self.sp_rsi_long.setValue(getattr(defaults.regime, "max_rsi_long", 70.0))
+            self.sp_rsi_short.setValue(getattr(defaults.regime, "min_rsi_short", 30.0))
+
             self.txt_terminal_path.setText("")
             self.txt_login.setText("")
             self.txt_password.setText("")

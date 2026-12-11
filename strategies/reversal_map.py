@@ -1,0 +1,35 @@
+# strategies/reversal_map.py - ALL 54 ACTIVE, SAME RULE
+REVERSAL_MONITORS = {
+    "S02": "opposite_bos_fvg", "S03": "opposite_choch",
+    "S04": "failed_breakout_reversal", "S05": "opposite_bos",
+    "S06": "retest_fail_reversal", "S07": "trendline_break_reversal",
+    "S10": "all_structure_flip", "S13": "displacement_flip_rsi50",
+    "S33": "mitigation_fail_reversal", "S34": "mitigation_fail_reversal",
+    "S11": "opposite_bos_choch", "S12": "opposite_bos_choch",
+    "S17": "opposite_bos_choch", "S18": "opposite_bos_choch",
+    "S24": "opposite_bos_choch", "S25": "opposite_bos_choch",
+    "S26": "opposite_bos_choch", "S27": "opposite_bos_choch",
+    "S32": "opposite_bos_choch", "S38": "opposite_bos_choch",
+    "S42": "opposite_bos_choch", "S45": "opposite_bos_choch",
+    "S46": "opposite_bos_choch", "S49": "opposite_bos_choch",
+    "S52": "opposite_bos_choch", "S53": "opposite_bos_choch",
+    "S54": "opposite_bos_choch", "S55": "opposite_bos_choch",
+    "S56": "opposite_bos_choch", "S57": "opposite_bos_choch",
+    "S60": "opposite_bos_choch", "S61": "opposite_bos_choch",
+    "S63": "opposite_bos_choch", "S64": "opposite_bos_choch",
+    "S66": "opposite_bos_choch", "S68": "opposite_bos_choch",
+    "S71": "opposite_bos_choch", "S72": "opposite_bos_choch",
+    "S75": "opposite_bos_choch", "S76": "opposite_bos_choch",
+    "S77": "opposite_bos_choch", "S79": "opposite_bos_choch",
+    "S80": "opposite_bos_choch", "S81": "opposite_bos_choch",
+    "S85": "opposite_bos_choch", "S87": "opposite_bos_choch",
+    "S88": "opposite_bos_choch", "S89": "opposite_bos_choch",
+    "S91": "opposite_bos_choch", "S93": "opposite_bos_choch",
+    "S94": "opposite_bos_choch", "S95": "opposite_bos_choch",
+    "S98": "opposite_bos_choch", "S100": "opposite_bos_choch",
+    "S20": "opposite_bos_choch", "S39": "opposite_bos_choch",
+    "S40": "opposite_bos_choch", "S99": "opposite_bos_choch",
+}
+def get_monitor(strategy_id):
+    base = strategy_id.split("_")[0] if "_" in strategy_id else strategy_id
+    return REVERSAL_MONITORS.get(base, None)

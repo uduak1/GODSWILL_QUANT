@@ -44,6 +44,11 @@ class MT5Gateway:
         self._connected = False
         self._mt5 = None
 
+    @property
+    def is_connected(self) -> bool:
+        """True if the gateway has an active MT5 session."""
+        return self._connected
+
     # ------------------------------------------------------------------ #
     # Lifecycle
     # ------------------------------------------------------------------ #
